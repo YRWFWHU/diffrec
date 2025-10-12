@@ -1,0 +1,21 @@
+data_path: /home/dl/code/diffrec/processed_batch/
+dataset: yc
+
+USER_ID_FIELD: session_id
+ITEM_ID_FIELD: item_id
+TIME_FIELD: timestamp
+
+
+load_col:
+    inter: [session_id, item_id, timestamp]
+
+
+# fileter
+
+# user_inter_num_interval: "[5,inf)"
+# item_inter_num_interval: "[5,inf)"
+
+# val_interval: 
+#     rating: "[3, inf)"
+
+

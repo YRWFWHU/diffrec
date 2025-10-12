@@ -1,0 +1,5 @@
+# WhitenRec (Whitened Projection) Configuration
+embedding_type: whitened_projection
+embedding_size: 128
+semantic_scale: 40.0
+null_dim: 64  # 零空间维度

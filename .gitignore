@@ -1,0 +1,17 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+
+# Editor metadata
+.vscode/
+.claude/
+
+
+baseline/
+cache/
+datasets/
+raw_data/
+processed_data/
+runs/
+DreamRec/data/
+DiQDiff/datasets/

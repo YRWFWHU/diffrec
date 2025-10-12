@@ -1,0 +1,6 @@
+# UniSRec (MoE Projection) Configuration
+embedding_type: moe_projection
+embedding_size: 128
+semantic_scale: 40.0
+num_experts: 8  # MoE 专家数量
+moe_dropout: 0.2

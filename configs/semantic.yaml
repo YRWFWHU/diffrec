@@ -1,0 +1,18 @@
+semantic: True
+
+additional_feat_suffix: [item_semantic]
+
+load_col:
+  inter: [user_id, item_id, rating, timestamp]
+  item_semantic: [iid, item_embedding]
+
+alias_of_item_id: [iid]
+
+preload_weight: 
+  iid: item_embedding
+
+
+save_dataloaders: True
+save_dataset: True
+
+text_emb_size: 384

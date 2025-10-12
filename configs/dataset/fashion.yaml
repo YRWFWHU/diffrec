@@ -1,0 +1,22 @@
+data_path: /home/dl/code/diffrec/processed_batch/
+dataset: amazon_fashion
+
+USER_ID_FIELD: user_id
+ITEM_ID_FIELD: item_id
+RATING_FIELD: rating
+TIME_FIELD: timestamp
+
+
+load_col:
+    inter: [user_id, item_id, rating, timestamp]
+
+
+# fileter
+
+user_inter_num_interval: "[0,inf)"
+item_inter_num_interval: "[0,inf)"
+
+val_interval: 
+    rating: "[3, inf)"
+
+

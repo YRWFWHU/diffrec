@@ -1,0 +1,29 @@
+device: cuda
+seed: 2024
+
+eval_args:
+    split: {'LS': 'valid_and_test'}
+    group_by: user
+    order: TO
+    mode: full
+
+
+MAX_ITEM_LIST_LENGTH: 50
+
+# Trainer
+epochs: 50
+train_batch_size: 256
+eval_batch_size: 2048
+stopping_step: 10
+eval_step: 5
+train_optimizer: AdamW
+learning_rate: 0.001
+weight_decay: 0.0
+
+train_neg_sample_args: ~
+
+# Metrics
+topk: [5, 10, 20]
+metrics: [Hit, NDCG, MRR]
+valid_metric: Hit@20
+

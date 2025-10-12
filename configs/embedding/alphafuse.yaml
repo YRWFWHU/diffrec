@@ -1,0 +1,8 @@
+# AlphaFuse Embedding Configuration
+embedding_type: alphafuse
+embedding_size: 128
+semantic_scale: 40.0
+null_thres: 0.25  # 奇异值阈值，或使用 null_dim: 64 直接指定维度
+standardization: true  # 是否白化
+cover: false  # false: 融合模式（零空间注入）, true: 拼接模式
+id_init_type: normal  # normal | zeros | uniform

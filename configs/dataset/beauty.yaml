@@ -1,0 +1,28 @@
+data_path: /home/dl/code/diffrec/processed_data/core5
+dataset: All_Beauty
+
+additional_feat_suffix: [item_emb]
+
+USER_ID_FIELD: user_id
+ITEM_ID_FIELD: item_id
+RATING_FIELD: rating
+TIME_FIELD: timestamp
+
+
+load_col:
+    inter: [user_id, item_id, rating, timestamp]
+    item_emb: [iid, text_emb]
+
+alias_of_item_id: [iid]
+preload_weight:
+    iid: text_emb
+
+# fileter
+
+# user_inter_num_interval: "[5,inf)"
+# item_inter_num_interval: "[5,inf)"
+
+val_interval: 
+    rating: "[3, inf)"
+
+

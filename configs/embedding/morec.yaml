@@ -1,0 +1,4 @@
+# MoRec (Adaptive Projection) Configuration
+embedding_type: adaptive_projection
+embedding_size: 128
+semantic_scale: 40.0

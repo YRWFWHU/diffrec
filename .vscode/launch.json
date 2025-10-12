@@ -1,0 +1,53 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Python: preprocess debug",
+            "type": "python",
+            "request": "launch",
+            "program": "${workspaceFolder}/preprocess.py",
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "raw_data/All_Beauty/All_Beauty.jsonl",
+                "beauty_seq_debug",
+                "--metadata-path",
+                "raw_data/All_Beauty/meta_All_Beauty.jsonl",
+                "--output-dir",
+                "processed_sample_debug",
+                "--use-parent-asin",
+                "--max-records",
+                "100",
+                "--embedding-batch-size",
+                "16",
+                "--chunk-size",
+                "64"
+            ]
+        },
+        {
+            "name": "Python: dreamrec debug",
+            "type": "python",
+            "request": "launch",
+            "module": "model.dreamrec",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Python: diqdiff debug",
+            "type": "python",
+            "request": "launch",
+            "module": "model.diqdiff",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        }
+    ]
+}

@@ -1,0 +1,38 @@
+model: DreamRec
+
+embedding_type: item
+embedding_size: 128
+
+# Scheduler (diffusers DDPMScheduler)
+diffusion_steps: 32
+guidance_scale: 2
+noise_schedule: linear  # linear | squaredcos_cap_v2 | scaled_linear
+beta_start: 0.0001
+beta_end: 0.02
+cfg_dropout: 0.1
+
+# Denoiser
+denoiser_type: transformer  # transformer | mlp
+denoiser_heads: 4
+denoiser_blocks: 6
+denoiser_dropout: 0.1
+repa_depth: 2  
+lambda_history: 0.6
+lambda_x_t: 0.001
+
+# Conditioner
+conditioner_type: identity
+conditioner_heads: 4
+conditioner_blocks: 4
+conditioner_emb_dropout: 0.3
+conditioner_dropout: 0.1
+
+# Loss
+loss: [mse, contra, ce, repa]
+loss_weight: [1.0, 0.6, 1.0, 0.5]
+temperature: 0.07  # contrastive loss temperature
+
+align_target: semantic
+
+device: cuda
+seed: 1997
