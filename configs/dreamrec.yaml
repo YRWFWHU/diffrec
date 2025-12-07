@@ -1,0 +1,40 @@
+# DreamRec Configuration
+# Based on baseline: /home/weiyiran/code/baseline/DreamRec/
+
+# Data settings
+data_path: "/Data/weiyiran/processed_data/amazon_2015_recbole/5core_3rating"
+dataset: "beauty"
+max_seq_length: 50
+
+# Model settings
+model: "DreamRec"
+hidden_size: 64  # hidden_factor in baseline
+num_heads: 1
+dropout: 0.1
+diffuser_type: "mlp1"  # mlp1 or mlp2
+
+# Diffusion settings
+diffusion_steps: 200  # timesteps in baseline
+noise_schedule: "exp"  # beta_sche in baseline: exp, linear, cosine, sqrt
+beta_start: 0.0001
+beta_end: 0.02
+guidance_weight: 2.0  # w for Classifier-Free Guidance
+unconditional_prob: 0.1  # p for unconditional dropout
+
+# Training settings
+epochs: 1000
+batch_size: 256
+learning_rate: 0.005
+weight_decay: 0
+optimizer: "adam"
+
+# Evaluation settings
+eval_step: 10
+topk: [10, 20, 50]  # baseline uses [10, 20, 50]
+
+# Early stopping
+stopping_step: 20
+
+# Device
+device: "cuda"
+seed: 100

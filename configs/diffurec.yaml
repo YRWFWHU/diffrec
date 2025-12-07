@@ -1,0 +1,56 @@
+# DiffuRec 配置文件
+# 与baseline完全一致的超参数
+# 用于 5core_3rating/beauty 数据集
+
+# 设备
+device: cuda
+seed: 1997  # baseline使用的种子
+
+# 数据路径
+data_path: /Data/weiyiran/processed_data/amazon_2015_recbole/5core_3rating
+dataset: beauty
+
+# 数据字段
+USER_ID_FIELD: user_id
+ITEM_ID_FIELD: item_id
+TIME_FIELD: timestamp
+MAX_ITEM_LIST_LENGTH: 50
+
+# 数据加载
+load_col:
+  inter: [user_id, item_id, timestamp]
+
+# 训练参数（与baseline一致）
+epochs: 500
+train_batch_size: 512
+eval_batch_size: 512
+learning_rate: 0.001
+weight_decay: 0.0
+learner: adam
+
+# 学习率调度（与baseline一致）
+lr_decay_step: 100
+lr_gamma: 0.1
+
+# 评估参数（与baseline一致）
+eval_step: 1
+stopping_step: 5
+valid_metric: NDCG@10
+metrics: [Hit, NDCG]
+topk: [5, 10, 20]
+
+# 模型参数（与baseline完全一致）
+hidden_size: 128
+num_blocks: 4
+dropout: 0.1
+emb_dropout: 0.3
+
+# DiffuRec 特定参数（与baseline完全一致）
+diffusion_steps: 32
+noise_schedule: trunc_lin
+schedule_sampler_name: lossaware
+rescale_timesteps: true
+lambda_uncertainty: 0.001
+
+# 保存路径
+checkpoint_dir: ./saved
