@@ -1,16 +1,16 @@
 """
 训练器模块
 实现训练循环、早停、模型保存等功能
-支持多种loss展示和tqdm进度条
+支持多种loss展示
 """
 import os
 import time
+import logging
 import torch
 import torch.nn as nn
 import torch.optim as optim
 from typing import Dict, Optional, Tuple, Union
 from pathlib import Path
-from tqdm import tqdm
 from collections import defaultdict
 
 from .evaluator import Evaluator
@@ -29,10 +29,15 @@ class Trainer:
     - 模型保存/加载
     """
     
-    def __init__(self, config, model):
+    def __init__(self, config, model, logger=None):
         self.config = config
-        self.model = model
         self.device = config["device"]
+        
+        # Logger (如果没有传入，使用默认的SRframe logger)
+        self.logger = logger or logging.getLogger("SRframe")
+        
+        # 将模型移动到设备
+        self.model = model.to(self.device)
         
         # 训练参数
         self.epochs = config["epochs"]
@@ -73,6 +78,10 @@ class Trainer:
         self.best_valid_result = None
         self.cur_step = 0
         self.best_epoch = 0
+        
+        # 记录所有验证结果
+        self.valid_history = []  # 存储所有validation结果
+        self.train_history = []  # 存储所有训练loss
     
     def _build_optimizer(self) -> optim.Optimizer:
         """构建优化器"""
@@ -120,16 +129,7 @@ class Trainer:
         loss_info_accum = defaultdict(float)
         num_batches = len(train_loader)
         
-        # 使用tqdm创建进度条
-        pbar = tqdm(
-            train_loader, 
-            desc=f"Epoch {epoch:3d}", 
-            ncols=120,
-            leave=True,
-            dynamic_ncols=True
-        )
-        
-        for batch_idx, batch in enumerate(pbar):
+        for batch_idx, batch in enumerate(train_loader):
             # 移动到设备
             batch = {k: v.to(self.device) for k, v in batch.items()}
             
@@ -159,20 +159,6 @@ class Trainer:
                 if isinstance(value, torch.Tensor):
                     value = value.item()
                 loss_info_accum[name] += value
-            
-            # 更新进度条
-            avg_loss = total_loss / (batch_idx + 1)
-            
-            # 构建显示信息
-            postfix_dict = {"loss": f"{avg_loss:.4f}"}
-            
-            # 添加各个loss的当前平均值
-            for name, value in loss_info_accum.items():
-                if name != "total":
-                    avg_val = value / (batch_idx + 1)
-                    postfix_dict[name] = f"{avg_val:.4f}"
-            
-            pbar.set_postfix(postfix_dict)
         
         # 计算平均值
         avg_loss = total_loss / num_batches
@@ -230,9 +216,9 @@ class Trainer:
         Returns:
             (最佳验证分数, 最佳验证结果)
         """
-        print(f"\n{'='*60}")
-        print(f"开始训练 | Epochs: {self.epochs} | LR: {self.learning_rate}")
-        print(f"{'='*60}\n")
+        self.logger.info(f"\n{'='*60}")
+        self.logger.info(f"开始训练 | Epochs: {self.epochs} | LR: {self.learning_rate}")
+        self.logger.info(f"{'='*60}\n")
         
         for epoch in range(1, self.epochs + 1):
             start_time = time.time()
@@ -247,11 +233,21 @@ class Trainer:
             # 打印epoch总结
             elapsed = time.time() - start_time
             loss_str = self._format_loss_info(loss_info)
-            print(f"  └─ Avg Loss: {train_loss:.4f} | {loss_str} | LR: {current_lr:.2e} | Time: {elapsed:.1f}s")
+            self.logger.info(f"Epoch {epoch:3d} | Loss: {train_loss:.4f} | {loss_str} | LR: {current_lr:.2e} | Time: {elapsed:.1f}s")
+            
+            # 记录训练历史
+            train_record = {
+                "epoch": epoch,
+                "loss": train_loss,
+                "lr": current_lr,
+                "time": elapsed
+            }
+            train_record.update(loss_info)  # 添加各个loss分量
+            self.train_history.append(train_record)
             
             # 验证
             if epoch != 0 and epoch % self.eval_step == 0:
-                print(f"\n  📊 Evaluating...")
+                self.logger.info(f"\n  📊 Evaluating...")
                 
                 valid_result = self._valid_epoch(valid_loader)
                 valid_score = valid_result.get(self.valid_metric, 0.0)
@@ -270,23 +266,28 @@ class Trainer:
                 else:
                     self.cur_step += 1
                 
+                # 记录验证历史
+                valid_record = {"epoch": epoch}
+                valid_record.update(valid_result)
+                self.valid_history.append(valid_record)
+                
                 # 打印验证结果
                 result_str = self.evaluator.format_results(valid_result)
                 status = "🌟 New Best!" if flag_update else f"⏳ Patience: {self.cur_step}/{self.stopping_step}"
-                print(f"  └─ Valid: {result_str}")
-                print(f"  └─ Best {self.valid_metric}: {self.best_valid_score:.4f} @ Epoch {self.best_epoch} | {status}")
-                print()
+                self.logger.info(f"  └─ Valid: {result_str}")
+                self.logger.info(f"  └─ Best {self.valid_metric}: {self.best_valid_score:.4f} @ Epoch {self.best_epoch} | {status}")
+                self.logger.info("")
                 
                 # 早停检查
                 if self.cur_step >= self.stopping_step:
-                    print(f"⚠️  早停触发 (patience={self.stopping_step})")
+                    self.logger.info(f"⚠️  早停触发 (patience={self.stopping_step})")
                     break
         
-        print(f"\n{'='*60}")
-        print(f"✅ 训练完成!")
-        print(f"   最佳Epoch: {self.best_epoch}")
-        print(f"   最佳{self.valid_metric}: {self.best_valid_score:.4f}")
-        print(f"{'='*60}\n")
+        self.logger.info(f"\n{'='*60}")
+        self.logger.info(f"✅ 训练完成!")
+        self.logger.info(f"   最佳Epoch: {self.best_epoch}")
+        self.logger.info(f"   最佳{self.valid_metric}: {self.best_valid_score:.4f}")
+        self.logger.info(f"{'='*60}\n")
         
         return self.best_valid_score, self.best_valid_result
     
@@ -311,14 +312,14 @@ class Trainer:
             best_model_path = self.checkpoint_dir / "best_model.pth"
             if best_model_path.exists():
                 self.load_checkpoint(str(best_model_path))
-                print(f"📂 已加载最佳模型: {best_model_path}")
+                self.logger.info(f"📂 已加载最佳模型: {best_model_path}")
         
-        print(f"\n{'='*60}")
-        print(f"🧪 测试评估")
-        print(f"{'='*60}")
+        self.logger.info(f"\n{'='*60}")
+        self.logger.info(f"🧪 测试评估")
+        self.logger.info(f"{'='*60}")
         
         test_result = self.evaluator.evaluate_batches(self.model, test_loader, self.device)
         
-        print(f"\n{self.evaluator.format_results(test_result)}")
+        self.logger.info(f"\n{self.evaluator.format_results(test_result)}")
         
         return test_result

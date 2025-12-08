@@ -1,0 +1,8 @@
+# WhitenRec Embedding配置  
+# 白化表示增强推荐
+embedding_type: whitenrec
+semantic_scale: 1.0
+load_item_emb: true
+whiten: true
+
+

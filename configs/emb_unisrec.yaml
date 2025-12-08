@@ -1,0 +1,15 @@
+# UniSRec Embedding配置
+# MoE Adapter投影语言embedding
+
+# Embedding配置
+embedding_type: unisrec
+semantic_scale: 40.0
+n_experts: 8
+moe_dropout: 0.2
+
+
+
+
+
+
+

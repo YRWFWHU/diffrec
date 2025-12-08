@@ -1,0 +1,7 @@
+# LLM-Init Embedding配置
+# 使用LLM embedding初始化ID embedding
+embedding_type: llminit
+load_item_emb: true
+finetune: true
+
+

@@ -24,6 +24,7 @@ from .diffurec import (
     LayerNorm,
     TransformerEncoder
 )
+from ..embedding import create_embedding, ItemEmbedding
 
 
 class DiQDiffDenoiser(nn.Module):
@@ -304,6 +305,7 @@ class DiQDiff(SequentialRecommender):
     - 意图聚类：使用Gumbel-Softmax进行可微分聚类
     - 对比学习：NCE损失增强表示学习
     - 融合去噪：结合历史表示、意图聚类和噪声
+    - 支持可插拔的embedding模块（如AlphaFuse等）
     """
     
     def __init__(self, config, dataset):
@@ -326,9 +328,9 @@ class DiQDiff(SequentialRecommender):
         self.lambda_history = config.get("lambda_history", 0.6)
         self.lambda_contra = config.get("lambda_contra", 1.0)
         
-        # 物品嵌入
-        self.item_embeddings = nn.Embedding(self.n_items, self.hidden_size, padding_idx=0)
-        nn.init.normal_(self.item_embeddings.weight, 0, 0.01)
+        # 可插拔的物品嵌入模块
+        self.embedding_type = config.get("embedding_type", "id")
+        self._init_item_embedding(config, dataset)
         
         # Embedding层
         self.embed_dropout = nn.Dropout(self.emb_dropout)
@@ -354,6 +356,46 @@ class DiQDiff(SequentialRecommender):
         
         # 移动到设备
         self.to(self.device)
+    
+    def _init_item_embedding(self, config, dataset):
+        """
+        初始化物品embedding模块
+        支持多种embedding类型：id, alphafuse, morec, whitenrec等
+        """
+        embedding_type = self.embedding_type
+        
+        if embedding_type == "id":
+            # 标准ID embedding
+            self.item_embedding = ItemEmbedding(
+                num_items=self.n_items,
+                embedding_dim=self.hidden_size,
+                padding_idx=0,
+                init_type="normal"
+            )
+        else:
+            # 使用语义增强embedding
+            semantic_weight = dataset.get_preload_weight("item_emb")
+            if semantic_weight is None:
+                raise ValueError(f"Embedding type '{embedding_type}' requires preloaded 'item_emb'. "
+                                "Please check your config and data files.")
+            
+            # 从config提取embedding相关参数
+            emb_kwargs = {
+                "num_items": self.n_items,
+                "semantic_weight": semantic_weight,
+                "output_dim": self.hidden_size,
+                # AlphaFuse特有参数
+                "null_dim": config.get("null_dim", 64),
+                "scale": config.get("semantic_scale", 40.0),
+                "standardization": config.get("standardization", True),
+                "cover": config.get("cover", False),
+                "init_type": config.get("id_init_type", "zeros"),
+            }
+            
+            self.item_embedding = create_embedding(
+                embedding_type=embedding_type,
+                **emb_kwargs
+            )
     
     def contra_loss(self, diffu_rep: torch.Tensor) -> torch.Tensor:
         """
@@ -397,11 +439,11 @@ class DiQDiff(SequentialRecommender):
             rep_diffu: 扩散后的表示
             centroids: 聚类中心
         """
-        item_seq = interaction["item_seq"]  # [B, L]
-        target_item = interaction["item_id"]  # [B]
+        item_seq = interaction[self.ITEM_SEQ]  # [B, L]
+        target_item = interaction[self.POS_ITEM_ID]  # [B]
         
-        # 获取物品embedding
-        item_embeddings = self.item_embeddings(item_seq)  # [B, L, D]
+        # 获取物品embedding（支持可插拔embedding模块）
+        item_embeddings = self.item_embedding(item_seq)  # [B, L, D]
         item_embeddings = self.embed_dropout(item_embeddings)
         item_embeddings = self.LayerNorm(item_embeddings)
         
@@ -409,7 +451,7 @@ class DiQDiff(SequentialRecommender):
         mask_seq = (item_seq > 0).float()
         
         if train_flag:
-            tag_emb = self.item_embeddings(target_item)  # [B, D]
+            tag_emb = self.item_embedding(target_item)  # [B, D]
             rep_diffu, centroids, weights, t = self.diffu(item_embeddings, tag_emb, mask_seq)
             return rep_diffu, centroids, weights, t
         else:
@@ -419,7 +461,8 @@ class DiQDiff(SequentialRecommender):
     
     def diffu_rep_pre(self, rep_diffu: torch.Tensor) -> torch.Tensor:
         """计算预测分数"""
-        scores = torch.matmul(rep_diffu, self.item_embeddings.weight.t())
+        all_item_emb = self.item_embedding.get_all_embeddings()  # [n_items, D]
+        scores = torch.matmul(rep_diffu, all_item_emb.t())
         return scores
     
     def calculate_loss(self, interaction: Dict[str, torch.Tensor]) -> Tuple[torch.Tensor, Dict[str, float]]:
@@ -430,7 +473,7 @@ class DiQDiff(SequentialRecommender):
             loss: CE损失 + lambda_contra * 对比损失
             loss_info: 各个loss的详细信息
         """
-        target_item = interaction["item_id"]  # [B]
+        target_item = interaction[self.POS_ITEM_ID]  # [B]
         
         rep_diffu, centroids, weights, t = self.forward(interaction, train_flag=True)
         scores = self.diffu_rep_pre(rep_diffu)
@@ -460,7 +503,7 @@ class DiQDiff(SequentialRecommender):
     
     def predict(self, interaction: Dict[str, torch.Tensor]) -> torch.Tensor:
         """预测单个目标物品的分数"""
-        target_item = interaction["item_id"]
+        target_item = interaction[self.POS_ITEM_ID]
         
         rep_diffu, _, _, _ = self.forward(interaction, train_flag=False)
         scores = self.diffu_rep_pre(rep_diffu)

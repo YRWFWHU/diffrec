@@ -104,7 +104,7 @@ class Evaluator:
         device: str
     ) -> Dict[str, float]:
         """
-        在整个数据集上评估
+        在整个数据集上评估（逐batch计算rank以节省显存）
         
         Args:
             model: 推荐模型
@@ -116,8 +116,7 @@ class Evaluator:
         """
         model.eval()
         
-        all_scores = []
-        all_targets = []
+        all_ranks = []
         
         with torch.no_grad():
             for batch in dataloader:
@@ -128,16 +127,33 @@ class Evaluator:
                 scores = model.full_sort_predict(batch)  # [B, N]
                 targets = batch["item_id"]  # [B]
                 
-                all_scores.append(scores)
-                all_targets.append(targets)
+                # 逐batch计算rank（节省显存）
+                rank = self._get_rank(scores, targets)  # [B]
+                all_ranks.append(rank)
+                
+                # 释放中间张量
+                del scores
         
-        # 合并所有批次
-        all_scores = torch.cat(all_scores, dim=0)
-        all_targets = torch.cat(all_targets, dim=0)
+        # 合并所有rank（相比合并scores小很多）
+        all_ranks = torch.cat(all_ranks, dim=0)  # [total_samples]
         
         # 计算指标
-        results = self.evaluate(all_scores, all_targets)
+        results = self._compute_metrics(all_ranks)
         
+        return results
+    
+    def _compute_metrics(self, rank: torch.Tensor) -> Dict[str, float]:
+        """根据rank计算所有指标"""
+        results = {}
+        for metric in self.metrics:
+            for k in self.topk:
+                key = f"{metric}@{k}"
+                if metric.lower() == "hit":
+                    results[key] = self.hit_at_k(rank, k)
+                elif metric.lower() == "ndcg":
+                    results[key] = self.ndcg_at_k(rank, k)
+                elif metric.lower() == "mrr":
+                    results[key] = self.mrr_at_k(rank, k)
         return results
     
     def format_results(self, results: Dict[str, float]) -> str:

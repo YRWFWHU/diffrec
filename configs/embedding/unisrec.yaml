@@ -1,0 +1,7 @@
+# UniSRec Embedding配置
+# 统一序列推荐
+embedding_type: unisrec
+semantic_scale: 1.0
+load_item_emb: true
+
+

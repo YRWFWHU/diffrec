@@ -9,6 +9,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from .base import SequentialRecommender
+from ..embedding import create_embedding, ItemEmbedding
 
 
 def extract(a, t, x_shape):
@@ -227,6 +228,7 @@ class DreamRec(SequentialRecommender):
     - Classifier-Free Guidance for sampling
     - Predicts x_start (item embedding) directly
     - Uses L2 (MSE) loss
+    - 支持可插拔的embedding模块（如AlphaFuse等）
     """
     
     def __init__(self, config, dataset):
@@ -246,13 +248,9 @@ class DreamRec(SequentialRecommender):
         self.w = config.get('guidance_weight', 2.0)
         self.p = config.get('unconditional_prob', 0.1)
         
-        # Item embeddings
-        self.item_embeddings = nn.Embedding(
-            num_embeddings=self.n_items + 1,
-            embedding_dim=self.hidden_size,
-            padding_idx=0
-        )
-        nn.init.normal_(self.item_embeddings.weight, 0, 1)
+        # 可插拔的物品嵌入模块
+        self.embedding_type = config.get("embedding_type", "id")
+        self._init_item_embedding(config, dataset)
         
         # None embedding for unconditional generation
         self.none_embedding = nn.Embedding(
@@ -319,6 +317,46 @@ class DreamRec(SequentialRecommender):
         # Move to device
         self.to(self.device)
     
+    def _init_item_embedding(self, config, dataset):
+        """
+        初始化物品embedding模块
+        支持多种embedding类型：id, alphafuse, morec, whitenrec等
+        """
+        embedding_type = self.embedding_type
+        
+        if embedding_type == "id":
+            # 标准ID embedding（注意DreamRec需要n_items+1）
+            self.item_embedding = ItemEmbedding(
+                num_items=self.n_items + 1,  # DreamRec需要额外的padding位
+                embedding_dim=self.hidden_size,
+                padding_idx=0,
+                init_type="normal"
+            )
+        else:
+            # 使用语义增强embedding
+            semantic_weight = dataset.get_preload_weight("item_emb")
+            if semantic_weight is None:
+                raise ValueError(f"Embedding type '{embedding_type}' requires preloaded 'item_emb'. "
+                                "Please check your config and data files.")
+            
+            # 从config提取embedding相关参数
+            emb_kwargs = {
+                "num_items": self.n_items + 1,  # DreamRec需要额外的padding位
+                "semantic_weight": semantic_weight,
+                "output_dim": self.hidden_size,
+                # AlphaFuse特有参数
+                "null_dim": config.get("null_dim", 64),
+                "scale": config.get("semantic_scale", 40.0),
+                "standardization": config.get("standardization", True),
+                "cover": config.get("cover", False),
+                "init_type": config.get("id_init_type", "zeros"),
+            }
+            
+            self.item_embedding = create_embedding(
+                embedding_type=embedding_type,
+                **emb_kwargs
+            )
+    
     def _init_weights(self):
         for name, param in self.named_parameters():
             if 'weight' in name and param.dim() > 1:
@@ -344,8 +382,8 @@ class DreamRec(SequentialRecommender):
         return res
     
     def cacu_x(self, target):
-        """Get target item embedding"""
-        return self.item_embeddings(target)
+        """Get target item embedding（支持可插拔embedding模块）"""
+        return self.item_embedding(target)
     
     def cacu_h(self, item_seq, item_seq_len):
         """
@@ -354,8 +392,8 @@ class DreamRec(SequentialRecommender):
         batch_size = item_seq.shape[0]
         device = item_seq.device
         
-        # Get embeddings
-        inputs_emb = self.item_embeddings(item_seq)
+        # Get embeddings（支持可插拔embedding模块）
+        inputs_emb = self.item_embedding(item_seq)
         positions = torch.arange(self.max_seq_length, device=device)
         inputs_emb = inputs_emb + self.positional_embeddings(positions)
         seq = self.emb_dropout(inputs_emb)
@@ -387,9 +425,9 @@ class DreamRec(SequentialRecommender):
     
     def calculate_loss(self, interaction):
         """Calculate training loss"""
-        item_seq = interaction['item_seq']
-        item_seq_len = interaction['item_length']
-        target = interaction['item_id']
+        item_seq = interaction[self.ITEM_SEQ]
+        item_seq_len = interaction[self.ITEM_SEQ_LEN]
+        target = interaction[self.POS_ITEM_ID]
         
         device = item_seq.device
         batch_size = item_seq.shape[0]
@@ -412,14 +450,14 @@ class DreamRec(SequentialRecommender):
     
     def predict(self, interaction):
         """Predict scores for all items"""
-        item_seq = interaction['item_seq']
-        item_seq_len = interaction['item_length']
+        item_seq = interaction[self.ITEM_SEQ]
+        item_seq_len = interaction[self.ITEM_SEQ_LEN]
         
         device = item_seq.device
         batch_size = item_seq.shape[0]
         
-        # Get embeddings
-        inputs_emb = self.item_embeddings(item_seq)
+        # Get embeddings（支持可插拔embedding模块）
+        inputs_emb = self.item_embedding(item_seq)
         positions = torch.arange(self.max_seq_length, device=device)
         inputs_emb = inputs_emb + self.positional_embeddings(positions)
         seq = self.emb_dropout(inputs_emb)
@@ -442,8 +480,8 @@ class DreamRec(SequentialRecommender):
         # Sample from diffusion with CFG
         x = self.diffusion.sample(self.forward, self.forward_uncon, h, device)
         
-        # Calculate scores
-        test_item_emb = self.item_embeddings.weight
+        # Calculate scores（获取所有物品embedding）
+        test_item_emb = self.item_embedding.get_all_embeddings()
         scores = torch.matmul(x, test_item_emb.transpose(0, 1))
         
         return scores

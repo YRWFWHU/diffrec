@@ -1,0 +1,7 @@
+# LLM-ESR Embedding配置
+# 基于LLM生成的物品描述增强
+embedding_type: llmesr
+semantic_scale: 1.0
+load_item_emb: true
+
+

@@ -58,8 +58,9 @@ def main():
     parser.add_argument(
         "--config", 
         type=str, 
-        default="configs/diffurec.yaml",
-        help="配置文件路径"
+        nargs="+",
+        default=["configs/diffurec.yaml"],
+        help="配置文件路径（可以指定多个，后面的会覆盖前面的）"
     )
     parser.add_argument(
         "--model",
@@ -86,8 +87,8 @@ def main():
     if args.gpu is not None:
         os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu
     
-    # 加载配置
-    config = Config(config_file_list=[args.config])
+    # 加载配置（支持多配置文件）
+    config = Config(config_file_list=args.config)
     
     # 如果指定了GPU，更新config中的device
     if args.gpu is not None:
@@ -145,7 +146,7 @@ def main():
     MODEL_REGISTRY = {
         "DiffuRec": DiffuRec,
         "DiQDiff": DiQDiff,
-        "DreamRec": DreamRec
+        "DreamRec": DreamRec,
     }
     
     if model_name not in MODEL_REGISTRY:
@@ -158,8 +159,9 @@ def main():
     logger.info(f"模型参数量: {n_params:,}")
     logger.info(f"设备: {config['device']}")
     
-    # 创建训练器
-    trainer = Trainer(config, model)
+    # 创建训练器（设置checkpoint目录为实验独立目录）
+    config._config["checkpoint_dir"] = save_dir
+    trainer = Trainer(config, model, logger=logger)
     
     # 训练
     best_valid_score, best_valid_result = trainer.fit(train_loader, valid_loader)
@@ -191,6 +193,7 @@ def main():
     # 保存结果到文件
     result_save_path = os.path.join(save_dir, "results.yaml")
     results = {
+        'best_epoch': trainer.best_epoch,
         'best_valid_score': float(best_valid_score),
         'valid_result': {k: float(v) for k, v in best_valid_result.items()},
         'test_result': {k: float(v) for k, v in test_result.items()},
@@ -198,6 +201,23 @@ def main():
     with open(result_save_path, 'w') as f:
         yaml.dump(results, f, default_flow_style=False)
     logger.info(f"结果已保存到: {result_save_path}")
+    
+    # 保存完整训练历史到CSV（方便分析）
+    import pandas as pd
+    
+    # 保存训练loss历史
+    if trainer.train_history:
+        train_df = pd.DataFrame(trainer.train_history)
+        train_csv_path = os.path.join(save_dir, "train_history.csv")
+        train_df.to_csv(train_csv_path, index=False)
+        logger.info(f"训练历史已保存到: {train_csv_path}")
+    
+    # 保存验证结果历史
+    if trainer.valid_history:
+        valid_df = pd.DataFrame(trainer.valid_history)
+        valid_csv_path = os.path.join(save_dir, "valid_history.csv")
+        valid_df.to_csv(valid_csv_path, index=False)
+        logger.info(f"验证历史已保存到: {valid_csv_path}")
     
     logger.info(f"\n{'='*60}")
     logger.info(f"实验完成! 所有文件保存在: {save_dir}")

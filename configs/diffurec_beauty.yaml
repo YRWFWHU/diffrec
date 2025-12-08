@@ -1,0 +1,47 @@
+# DiffuRec on Beauty dataset (预处理数据)
+# 使用统一索引设计
+
+# 数据配置
+dataset: beauty
+data_path: /Data/weiyiran/processed_data/srframe_v3
+data_type: id_review_item
+use_preprocessed: true
+
+# 序列配置
+MAX_ITEM_LIST_LENGTH: 50
+
+# 模型配置
+model: DiffuRec
+hidden_size: 128
+num_blocks: 4
+diffusion_steps: 32
+noise_schedule: trunc_lin
+lambda_uncertainty: 0.001
+schedule_sampler_name: lossaware
+rescale_timesteps: true
+dropout: 0.1
+emb_dropout: 0.3
+
+# Embedding配置
+embedding_type: id  # 可选: id, alphafuse
+
+# 训练配置
+epochs: 100
+train_batch_size: 256
+eval_batch_size: 512
+learning_rate: 0.001
+weight_decay: 0.0
+
+# 评估配置
+valid_metric: NDCG@10
+topk: [5, 10, 20]
+metrics: [Recall, NDCG, MRR, Hit]
+
+# 早停配置
+stopping_step: 10
+
+# 其他
+seed: 42
+device: cuda
+
+

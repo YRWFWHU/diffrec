@@ -1,0 +1,18 @@
+# RLMRec Embedding配置
+# ID embedding + 语义重建loss
+
+# Embedding配置
+embedding_type: rlmrec
+semantic_scale: 40.0
+alignment_type: contrastive  # contrastive or generative
+id_init_type: normal
+
+# 额外loss权重
+embedding_loss_weight: 0.1
+
+
+
+
+
+
+

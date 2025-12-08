@@ -1,0 +1,74 @@
+# DiQDiff + AlphaFuse Embedding 配置文件
+# 将AlphaFuse语义增强embedding集成到DiQDiff中
+
+# 设备
+device: cuda
+seed: 1997
+
+# 数据路径
+data_path: /Data/weiyiran/processed_data/amazon_2015_recbole/5core_3rating
+dataset: beauty
+
+# 数据字段
+USER_ID_FIELD: user_id
+ITEM_ID_FIELD: item_id
+TIME_FIELD: timestamp
+MAX_ITEM_LIST_LENGTH: 50
+
+# 数据加载
+load_col:
+  inter: [user_id, item_id, timestamp]
+
+# 加载预训练embedding
+additional_feat_suffix:
+  - item
+
+preload_weight:
+  item_emb: item_emb
+
+# Embedding配置
+embedding_type: alphafuse
+semantic_scale: 40.0
+null_dim: 64
+standardization: true
+cover: false
+id_init_type: zeros
+
+# 训练参数（与baseline一致）
+epochs: 500
+train_batch_size: 1024
+eval_batch_size: 512
+learning_rate: 0.001
+weight_decay: 0.0
+learner: adam
+
+# 学习率调度
+lr_decay_step: 100
+lr_gamma: 0.1
+
+# 评估参数
+eval_step: 2
+stopping_step: 10
+valid_metric: NDCG@10
+metrics: [Hit, NDCG]
+topk: [5, 10, 20]
+
+# 模型参数
+hidden_size: 128
+num_blocks: 4
+dropout: 0.1
+emb_dropout: 0.3
+
+# DiQDiff 特定参数
+diffusion_steps: 32
+noise_schedule: trunc_lin
+schedule_sampler: lossaware
+rescale_timesteps: true
+num_cluster: 32
+lambda_intent: 0.4
+lambda_history: 0.6
+lambda_contra: 1.0
+
+# 保存路径
+checkpoint_dir: ./saved
+

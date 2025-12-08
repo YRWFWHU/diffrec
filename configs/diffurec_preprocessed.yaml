@@ -1,0 +1,61 @@
+# DiffuRec with Preprocessed Data
+# 使用预处理数据的DiffuRec配置示例
+
+# ========== 数据配置 ==========
+use_preprocessed: true      # 使用预处理数据（更快）
+data_type: id_review_item   # 数据类型: id_only, id_review_item, id_review_aspect
+
+# 预处理数据路径
+data_path: /Data/weiyiran/processed_data/srframe
+dataset: beauty
+
+# 数据字段
+USER_ID_FIELD: user_id
+ITEM_ID_FIELD: item_id
+TIME_FIELD: timestamp
+MAX_ITEM_LIST_LENGTH: 50
+
+# Review embedding聚合方式
+review_aggregation: mean
+
+# ========== 设备配置 ==========
+device: cuda
+seed: 1997
+
+# ========== 训练参数 ==========
+epochs: 500
+train_batch_size: 512
+eval_batch_size: 512
+learning_rate: 0.001
+weight_decay: 0.0
+learner: adam
+
+# 学习率调度
+lr_decay_step: 100
+lr_gamma: 0.1
+
+# ========== 评估参数 ==========
+eval_step: 1
+stopping_step: 5
+valid_metric: NDCG@10
+metrics: [Hit, NDCG]
+topk: [5, 10, 20]
+
+# ========== 模型参数 ==========
+hidden_size: 128
+num_blocks: 4
+dropout: 0.1
+emb_dropout: 0.3
+
+# DiffuRec 特定参数
+diffusion_steps: 32
+noise_schedule: trunc_lin
+schedule_sampler_name: lossaware
+rescale_timesteps: true
+lambda_uncertainty: 0.001
+
+# 保存路径
+checkpoint_dir: ./saved
+
+
+

@@ -1,0 +1,11 @@
+# AlphaFuse Embedding配置
+# 在语义embedding的null space中学习ID embedding
+embedding_type: alphafuse
+semantic_scale: 40.0
+null_dim: 64
+standardization: true
+cover: false
+id_init_type: zeros
+load_item_emb: true
+
+

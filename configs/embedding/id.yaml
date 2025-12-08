@@ -1,0 +1,6 @@
+# 纯ID Embedding配置
+embedding_type: id
+id_init_type: normal
+load_item_emb: false
+
+

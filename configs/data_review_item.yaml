@@ -1,0 +1,27 @@
+# ID + Review Embedding + Item Embedding 数据配置
+# 适用于: 融合语义信息的推荐模型
+
+# 数据配置
+use_preprocessed: true      # 使用预处理数据
+data_type: id_review_item   # ID + review embedding + item embedding
+
+# 预处理数据路径
+data_path: /Data/weiyiran/processed_data/srframe
+dataset: beauty
+
+# 数据字段
+USER_ID_FIELD: user_id
+ITEM_ID_FIELD: item_id
+TIME_FIELD: timestamp
+MAX_ITEM_LIST_LENGTH: 50
+
+# Review embedding聚合方式
+# 可选: mean, last, first, max, weighted_mean
+review_aggregation: mean
+
+# 训练参数
+train_batch_size: 256
+eval_batch_size: 512
+
+
+

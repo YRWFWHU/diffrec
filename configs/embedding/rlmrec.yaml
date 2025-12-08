@@ -1,0 +1,7 @@
+# RLMRec Embedding配置
+# 表示学习增强推荐
+embedding_type: rlmrec
+semantic_scale: 1.0
+load_item_emb: true
+
+

@@ -1,0 +1,72 @@
+# DreamRec + AlphaFuse Embedding 配置文件
+# 将AlphaFuse语义增强embedding集成到DreamRec中
+
+# 设备
+device: cuda
+seed: 1997
+
+# 数据路径
+data_path: /Data/weiyiran/processed_data/amazon_2015_recbole/5core_3rating
+dataset: beauty
+
+# 数据字段
+USER_ID_FIELD: user_id
+ITEM_ID_FIELD: item_id
+TIME_FIELD: timestamp
+MAX_ITEM_LIST_LENGTH: 50
+
+# 数据加载
+load_col:
+  inter: [user_id, item_id, timestamp]
+
+# 加载预训练embedding
+additional_feat_suffix:
+  - item
+
+preload_weight:
+  item_emb: item_emb
+
+# Embedding配置
+embedding_type: alphafuse
+semantic_scale: 40.0
+null_dim: 64
+standardization: true
+cover: false
+id_init_type: zeros
+
+# 训练参数（与baseline一致）
+epochs: 1000
+train_batch_size: 256
+eval_batch_size: 256
+learning_rate: 0.005
+weight_decay: 0.0
+learner: adam
+
+# 学习率调度
+lr_decay_step: 200
+lr_gamma: 0.5
+
+# 评估参数
+eval_step: 5
+stopping_step: 20
+valid_metric: NDCG@10
+metrics: [Hit, NDCG]
+topk: [10, 20, 50]
+
+# 模型参数
+hidden_size: 64
+num_heads: 1
+dropout: 0.1
+diffuser_type: mlp1
+
+# DreamRec 特定参数
+diffusion_steps: 200
+noise_schedule: exp
+beta_start: 0.0001
+beta_end: 0.02
+guidance_weight: 2.0
+unconditional_prob: 0.1
+
+# 保存路径
+checkpoint_dir: ./saved
+

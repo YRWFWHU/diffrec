@@ -1,0 +1,32 @@
+# DreamRec 模型配置
+model: DreamRec
+
+# 模型参数
+hidden_size: 64
+num_heads: 1
+dropout: 0.1
+diffuser_type: mlp1
+
+# 扩散参数
+diffusion_steps: 200
+noise_schedule: exp
+beta_start: 0.0001
+beta_end: 0.02
+guidance_weight: 2.0
+unconditional_prob: 0.1
+
+# 训练参数
+epochs: 500
+learning_rate: 0.005
+weight_decay: 0
+train_batch_size: 256
+eval_batch_size: 512
+
+# 评估参数
+eval_step: 5
+stopping_step: 20
+valid_metric: NDCG@10
+metrics: [Hit, NDCG, MRR]
+topk: [5, 10, 20]
+
+

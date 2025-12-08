@@ -1,0 +1,11 @@
+# Toys数据集 - ID + Review + Item Embedding配置
+use_preprocessed: true
+data_type: id_review_item
+data_path: /Data/weiyiran/processed_data/srframe
+dataset: toys
+MAX_ITEM_LIST_LENGTH: 50
+review_aggregation: mean
+seed: 1997
+device: cuda
+
+

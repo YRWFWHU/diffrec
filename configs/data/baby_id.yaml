@@ -1,0 +1,10 @@
+# Baby数据集 - 纯ID配置
+use_preprocessed: true
+data_type: id_only
+data_path: /Data/weiyiran/processed_data/srframe
+dataset: baby
+MAX_ITEM_LIST_LENGTH: 50
+seed: 1997
+device: cuda
+
+
