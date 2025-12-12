@@ -1,6 +1,10 @@
 # 保存的模型和日志
 saved/
 
+# 实验运行产物（不纳入版本控制）
+logs/
+results/
+
 # Python
 __pycache__/
 *.py[cod]

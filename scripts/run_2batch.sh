@@ -115,3 +115,6 @@ echo "完成的实验:"
 echo "  Baseline: $(find saved/baseline -name 'best_model.pth' 2>/dev/null | wc -l)"
 echo "  AlphaFuse: $(find saved/alphafuse -name 'best_model.pth' 2>/dev/null | wc -l)"
 
+
+
+

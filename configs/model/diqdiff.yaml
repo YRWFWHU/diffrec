@@ -2,7 +2,7 @@
 model: DiQDiff
 
 # 模型参数
-hidden_size: 128
+embedding_size: 128  # 扩散模型数据维度
 num_layers: 4
 num_heads: 2
 inner_size: 256
@@ -28,7 +28,7 @@ lambda_contra: 1.0
 epochs: 300
 learning_rate: 0.001
 weight_decay: 0
-train_batch_size: 1024
+train_batch_size: 512
 eval_batch_size: 512
 
 # 学习率调度

@@ -2,7 +2,7 @@
 model: DiffuRec
 
 # 模型参数
-hidden_size: 128
+embedding_size: 128  # 扩散模型数据维度
 num_blocks: 4
 dropout: 0.1
 emb_dropout: 0.3

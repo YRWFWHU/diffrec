@@ -512,14 +512,14 @@ class DiffuRecCore(nn.Module):
 class DiffuRec(SequentialRecommender):
     """
     DiffuRec: 基于扩散模型的序列推荐
-    与baseline完全一致的实现
+    支持可插拔的语义embedding模块
     """
     
     def __init__(self, config, dataset):
         super().__init__(config, dataset)
         
-        # 模型参数（与baseline一致）
-        self.hidden_size = config.get("hidden_size", 128)
+        # 模型参数
+        self.embedding_size = config.get("embedding_size", 128)  # 扩散模型数据维度
         self.num_blocks = config.get("num_blocks", 4)
         self.diffusion_steps = config.get("diffusion_steps", 32)
         self.noise_schedule = config.get("noise_schedule", "trunc_lin")
@@ -529,17 +529,20 @@ class DiffuRec(SequentialRecommender):
         self.dropout = config.get("dropout", 0.1)
         self.emb_dropout = config.get("emb_dropout", 0.3)
         
-        # 物品嵌入
-        self.item_embeddings = nn.Embedding(self.n_items, self.hidden_size, padding_idx=0)
-        nn.init.normal_(self.item_embeddings.weight, 0, 0.01)
+        # 可插拔的物品嵌入模块
+        self.embedding_type = config.get("embedding_type", "id")
+        self._init_item_embedding(config, dataset)
         
-        # Embedding层
+        # 获取embedding模块的实际输出维度
+        actual_emb_dim = getattr(self.item_embedding, 'embedding_dim', self.embedding_size)
+        
+        # Embedding层 - 使用实际的embedding输出维度
         self.embed_dropout = nn.Dropout(self.emb_dropout)
-        self.LayerNorm = LayerNorm(self.hidden_size)
+        self.LayerNorm = LayerNorm(actual_emb_dim)
         
-        # 扩散模块
+        # 扩散模块 - 使用实际的embedding输出维度
         self.diffu = DiffuRecCore(
-            hidden_size=self.hidden_size,
+            hidden_size=actual_emb_dim,
             diffusion_steps=self.diffusion_steps,
             noise_schedule=self.noise_schedule,
             num_blocks=self.num_blocks,
@@ -554,6 +557,48 @@ class DiffuRec(SequentialRecommender):
         
         # 移动到设备
         self.to(self.device)
+    
+    def _init_item_embedding(self, config, dataset):
+        """
+        初始化物品embedding模块
+        支持多种embedding类型：id, alphafuse, morec, whitenrec等
+        """
+        from ..embedding import ItemEmbedding, create_embedding
+        
+        embedding_type = self.embedding_type
+        
+        if embedding_type == "id":
+            # 标准ID embedding
+            self.item_embedding = ItemEmbedding(
+                num_items=self.n_items,
+                embedding_dim=self.embedding_size,
+                padding_idx=0,
+                init_type="normal"
+            )
+        else:
+            # 使用语义增强embedding
+            semantic_weight = dataset.get_preload_weight("item_emb")
+            if semantic_weight is None:
+                raise ValueError(f"Embedding type '{embedding_type}' requires preloaded 'item_emb'. "
+                                "Please check your config and data files.")
+            
+            # 从config提取embedding相关参数
+            emb_kwargs = {
+                "num_items": self.n_items,
+                "semantic_weight": semantic_weight,
+                "output_dim": self.embedding_size,
+                # AlphaFuse特有参数
+                "null_dim": config.get("null_dim", 64),
+                "scale": config.get("semantic_scale", 40.0),
+                "standardization": config.get("standardization", True),
+                "cover": config.get("cover", False),
+                "init_type": config.get("id_init_type", "zeros"),
+            }
+            
+            self.item_embedding = create_embedding(
+                embedding_type=embedding_type,
+                **emb_kwargs
+            )
     
     def forward(self, interaction: Dict[str, torch.Tensor], train_flag: bool = True):
         """
@@ -572,26 +617,27 @@ class DiffuRec(SequentialRecommender):
         item_seq = interaction[self.ITEM_SEQ]  # [B, L]
         target_item = interaction[self.POS_ITEM_ID]  # [B]
         
-        # 获取物品embedding
-        item_embeddings = self.item_embeddings(item_seq)  # [B, L, D]
-        item_embeddings = self.embed_dropout(item_embeddings)
-        item_embeddings = self.LayerNorm(item_embeddings)
+        # 获取物品embedding（使用可插拔embedding模块）
+        item_embs = self.item_embedding(item_seq)  # [B, L, D]
+        item_embs = self.embed_dropout(item_embs)
+        item_embs = self.LayerNorm(item_embs)
         
-        # 计算掩码（1表示有效位置，与baseline一致）
+        # 计算掩码（1表示有效位置）
         mask_seq = (item_seq > 0).float()
         
         if train_flag:
-            tag_emb = self.item_embeddings(target_item)  # [B, D]
-            rep_diffu, rep_item, weights, t = self.diffu(item_embeddings, tag_emb, mask_seq)
+            tag_emb = self.item_embedding(target_item)  # [B, D]
+            rep_diffu, rep_item, weights, t = self.diffu(item_embs, tag_emb, mask_seq)
             return None, rep_diffu, weights, t
         else:
-            noise_x_t = torch.randn_like(item_embeddings[:, -1, :])
-            rep_diffu = self.diffu.reverse_p_sample(item_embeddings, noise_x_t, mask_seq)
+            noise_x_t = torch.randn_like(item_embs[:, -1, :])
+            rep_diffu = self.diffu.reverse_p_sample(item_embs, noise_x_t, mask_seq)
             return None, rep_diffu, None, None
     
     def diffu_rep_pre(self, rep_diffu: torch.Tensor) -> torch.Tensor:
         """计算预测分数"""
-        scores = torch.matmul(rep_diffu, self.item_embeddings.weight.t())
+        all_item_emb = self.item_embedding.get_all_embeddings()  # [n_items, D]
+        scores = torch.matmul(rep_diffu, all_item_emb.t())
         return scores
     
     def calculate_loss(self, interaction: Dict[str, torch.Tensor]) -> Tuple[torch.Tensor, Dict[str, float]]:

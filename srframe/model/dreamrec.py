@@ -235,7 +235,7 @@ class DreamRec(SequentialRecommender):
         super().__init__(config, dataset)
         
         # Model parameters
-        self.hidden_size = config.get('hidden_size', 64)
+        self.embedding_size = config.get('embedding_size', 128)  # 扩散模型数据维度
         self.dropout_rate = config.get('dropout', 0.1)
         self.diffuser_type = config.get('diffuser_type', 'mlp1')
         self.num_heads = config.get('num_heads', 1)
@@ -252,53 +252,57 @@ class DreamRec(SequentialRecommender):
         self.embedding_type = config.get("embedding_type", "id")
         self._init_item_embedding(config, dataset)
         
+        # 获取embedding模块的实际输出维度
+        actual_emb_dim = getattr(self.item_embedding, 'embedding_dim', self.embedding_size)
+        self.actual_emb_dim = actual_emb_dim  # 保存用于forward中的维度计算
+        
         # None embedding for unconditional generation
         self.none_embedding = nn.Embedding(
             num_embeddings=1,
-            embedding_dim=self.hidden_size
+            embedding_dim=actual_emb_dim
         )
         nn.init.normal_(self.none_embedding.weight, 0, 1)
         
         # Positional embeddings
         self.positional_embeddings = nn.Embedding(
             num_embeddings=self.max_seq_length,
-            embedding_dim=self.hidden_size
+            embedding_dim=actual_emb_dim
         )
         
         # Dropout
         self.emb_dropout = nn.Dropout(self.dropout_rate)
         
-        # Layer norms
-        self.ln_1 = nn.LayerNorm(self.hidden_size)
-        self.ln_2 = nn.LayerNorm(self.hidden_size)
-        self.ln_3 = nn.LayerNorm(self.hidden_size)
+        # Layer norms - 使用实际的embedding输出维度
+        self.ln_1 = nn.LayerNorm(actual_emb_dim)
+        self.ln_2 = nn.LayerNorm(actual_emb_dim)
+        self.ln_3 = nn.LayerNorm(actual_emb_dim)
         
-        # Transformer layers
+        # Transformer layers - 使用实际的embedding输出维度
         self.mh_attn = MultiHeadAttention(
-            self.hidden_size, self.hidden_size, self.num_heads, self.dropout_rate
+            actual_emb_dim, actual_emb_dim, self.num_heads, self.dropout_rate
         )
         self.feed_forward = PositionwiseFeedForward(
-            self.hidden_size, self.hidden_size, self.dropout_rate
+            actual_emb_dim, actual_emb_dim, self.dropout_rate
         )
         
-        # Time step embedding
+        # Time step embedding - 使用实际的embedding输出维度
         self.step_mlp = nn.Sequential(
-            SinusoidalPositionEmbeddings(self.hidden_size),
-            nn.Linear(self.hidden_size, self.hidden_size * 2),
+            SinusoidalPositionEmbeddings(actual_emb_dim),
+            nn.Linear(actual_emb_dim, actual_emb_dim * 2),
             nn.GELU(),
-            nn.Linear(self.hidden_size * 2, self.hidden_size),
+            nn.Linear(actual_emb_dim * 2, actual_emb_dim),
         )
         
-        # MLP Diffuser
+        # MLP Diffuser - 使用实际的embedding输出维度
         if self.diffuser_type == 'mlp1':
             self.diffuser = nn.Sequential(
-                nn.Linear(self.hidden_size * 3, self.hidden_size)
+                nn.Linear(actual_emb_dim * 3, actual_emb_dim)
             )
         elif self.diffuser_type == 'mlp2':
             self.diffuser = nn.Sequential(
-                nn.Linear(self.hidden_size * 3, self.hidden_size * 2),
+                nn.Linear(actual_emb_dim * 3, actual_emb_dim * 2),
                 nn.GELU(),
-                nn.Linear(self.hidden_size * 2, self.hidden_size)
+                nn.Linear(actual_emb_dim * 2, actual_emb_dim)
             )
         else:
             raise ValueError(f"Unknown diffuser type: {self.diffuser_type}")
@@ -328,7 +332,7 @@ class DreamRec(SequentialRecommender):
             # 标准ID embedding（注意DreamRec需要n_items+1）
             self.item_embedding = ItemEmbedding(
                 num_items=self.n_items + 1,  # DreamRec需要额外的padding位
-                embedding_dim=self.hidden_size,
+                embedding_dim=self.embedding_size,
                 padding_idx=0,
                 init_type="normal"
             )
@@ -343,7 +347,7 @@ class DreamRec(SequentialRecommender):
             emb_kwargs = {
                 "num_items": self.n_items + 1,  # DreamRec需要额外的padding位
                 "semantic_weight": semantic_weight,
-                "output_dim": self.hidden_size,
+                "output_dim": self.embedding_size,
                 # AlphaFuse特有参数
                 "null_dim": config.get("null_dim", 64),
                 "scale": config.get("semantic_scale", 40.0),
@@ -410,14 +414,14 @@ class DreamRec(SequentialRecommender):
         ff_out = self.ln_3(ff_out)
         
         # Extract last valid position
-        gather_index = (item_seq_len - 1).view(-1, 1, 1).expand(-1, -1, self.hidden_size)
+        gather_index = (item_seq_len - 1).view(-1, 1, 1).expand(-1, -1, self.actual_emb_dim)
         h = ff_out.gather(1, gather_index).squeeze(1)
         
         # Unconditional dropout for CFG training
         if self.training:
             mask1d = (torch.rand(batch_size, device=device) > self.p).float()
             mask1d = mask1d.view(batch_size, 1)
-            mask = mask1d.expand(-1, self.hidden_size)
+            mask = mask1d.expand(-1, self.actual_emb_dim)
             none_emb = self.none_embedding(torch.tensor([0], device=device))
             h = h * mask + none_emb * (1 - mask)
         
@@ -474,7 +478,7 @@ class DreamRec(SequentialRecommender):
         ff_out = self.ln_3(ff_out)
         
         # Extract last valid position
-        gather_index = (item_seq_len - 1).view(-1, 1, 1).expand(-1, -1, self.hidden_size)
+        gather_index = (item_seq_len - 1).view(-1, 1, 1).expand(-1, -1, self.actual_emb_dim)
         h = ff_out.gather(1, gather_index).squeeze(1)
         
         # Sample from diffusion with CFG

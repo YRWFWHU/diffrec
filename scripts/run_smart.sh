@@ -132,3 +132,6 @@ echo "查看日志: tail -f saved/baseline/*/train.log"
 echo "等待完成: wait"
 echo "=============================================="
 
+
+
+

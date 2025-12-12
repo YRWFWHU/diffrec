@@ -2,7 +2,7 @@
 model: DreamRec
 
 # 模型参数
-hidden_size: 64
+embedding_size: 128  # 扩散模型数据维度
 num_heads: 1
 dropout: 0.1
 diffuser_type: mlp1
@@ -19,7 +19,7 @@ unconditional_prob: 0.1
 epochs: 500
 learning_rate: 0.005
 weight_decay: 0
-train_batch_size: 256
+train_batch_size: 512
 eval_batch_size: 512
 
 # 评估参数

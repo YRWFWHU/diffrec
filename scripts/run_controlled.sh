@@ -144,3 +144,6 @@ echo "完成的实验数量:"
 find saved/baseline -name "best_model.pth" 2>/dev/null | wc -l
 find saved/alphafuse -name "best_model.pth" 2>/dev/null | wc -l
 
+
+
+

@@ -6,6 +6,20 @@ SRframe 运行脚本
 import os
 import sys
 import argparse
+
+# 在导入torch之前解析GPU参数并设置环境变量
+# 这是必须的，因为CUDA_VISIBLE_DEVICES必须在torch初始化前设置
+def _parse_gpu_arg():
+    """快速解析--gpu参数"""
+    for i, arg in enumerate(sys.argv):
+        if arg == "--gpu" and i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return None
+
+_gpu = _parse_gpu_arg()
+if _gpu is not None:
+    os.environ["CUDA_VISIBLE_DEVICES"] = _gpu
+
 import random
 import logging
 import yaml

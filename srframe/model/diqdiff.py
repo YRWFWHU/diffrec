@@ -311,8 +311,8 @@ class DiQDiff(SequentialRecommender):
     def __init__(self, config, dataset):
         super().__init__(config, dataset)
         
-        # 模型参数（与baseline一致）
-        self.hidden_size = config.get("hidden_size", 128)
+        # 模型参数
+        self.embedding_size = config.get("embedding_size", 128)  # 扩散模型数据维度
         self.max_len = self.max_seq_length  # 使用基类的max_seq_length
         self.num_blocks = config.get("num_layers", config.get("num_blocks", 4))
         self.diffusion_steps = config.get("diffusion_steps", 32)
@@ -332,13 +332,16 @@ class DiQDiff(SequentialRecommender):
         self.embedding_type = config.get("embedding_type", "id")
         self._init_item_embedding(config, dataset)
         
-        # Embedding层
-        self.embed_dropout = nn.Dropout(self.emb_dropout)
-        self.LayerNorm = LayerNorm(self.hidden_size)
+        # 获取embedding模块的实际输出维度
+        actual_emb_dim = getattr(self.item_embedding, 'embedding_dim', self.embedding_size)
         
-        # 扩散模块
+        # Embedding层 - 使用实际的embedding输出维度
+        self.embed_dropout = nn.Dropout(self.emb_dropout)
+        self.LayerNorm = LayerNorm(actual_emb_dim)
+        
+        # 扩散模块 - 使用实际的embedding输出维度
         self.diffu = DiQDiffCore(
-            hidden_size=self.hidden_size,
+            hidden_size=actual_emb_dim,
             max_len=self.max_len,
             diffusion_steps=self.diffusion_steps,
             noise_schedule=self.noise_schedule,
@@ -368,7 +371,7 @@ class DiQDiff(SequentialRecommender):
             # 标准ID embedding
             self.item_embedding = ItemEmbedding(
                 num_items=self.n_items,
-                embedding_dim=self.hidden_size,
+                embedding_dim=self.embedding_size,
                 padding_idx=0,
                 init_type="normal"
             )
@@ -383,7 +386,7 @@ class DiQDiff(SequentialRecommender):
             emb_kwargs = {
                 "num_items": self.n_items,
                 "semantic_weight": semantic_weight,
-                "output_dim": self.hidden_size,
+                "output_dim": self.embedding_size,
                 # AlphaFuse特有参数
                 "null_dim": config.get("null_dim", 64),
                 "scale": config.get("semantic_scale", 40.0),
