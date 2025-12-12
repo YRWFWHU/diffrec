@@ -1,8 +1,19 @@
 # RLMRec Embedding配置
-# 表示学习增强推荐
+# ID embedding + 语义重建loss
+
+# Embedding配置
 embedding_type: rlmrec
-semantic_scale: 1.0
-load_item_emb: true
+semantic_scale: 40.0
+alignment_type: contrastive  # contrastive or generative
+id_init_type: normal
+
+# 额外loss权重
+embedding_loss_weight: 0.1
+
+
+
+
+
 
 
 

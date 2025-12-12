@@ -1,8 +1,14 @@
 # MoRec Embedding配置
-# 模态增强推荐
+# MLP Adapter投影语言embedding
+
+# Embedding配置
 embedding_type: morec
-semantic_scale: 1.0
-load_item_emb: true
+semantic_scale: 40.0
+
+
+
+
+
 
 
 
